@@ -428,5 +428,22 @@ document.addEventListener("submit", (e) => {
   if (f) { e.preventDefault(); formulare[f](e.target); }
 });
 
+/* ---------- Auftakt: der Koffer packt sich, höchstens einmal am Tag, antippen überspringt ---------- */
+function auftakt() {
+  if (document.hidden || localStorage.getItem("packliste.auftakt") === L.heute()) return;
+  try { localStorage.setItem("packliste.auftakt", L.heute()); } catch { return; }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const d = document.createElement("div");
+  d.id = "auftakt";
+  d.setAttribute("aria-hidden", "true");
+  d.innerHTML = `<div class="packt">${["shirt", "brille", "schuh"].map(sym).join("")}<svg class="koffer" viewBox="13 17 74 64"><path class="griff" d="M39 31V24a4 4 0 0 1 4-4H57a4 4 0 0 1 4 4V31"/><path d="M28 34v47h-7a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8zM31.500 34h37v47h-37zM72 34h7a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8h-7z"/></svg></div><b>Packliste</b>`;
+  const ende = () => { d.classList.add("weg"); setTimeout(() => d.remove(), 300); };
+  d.addEventListener("click", ende);
+  setTimeout(ende, 2600);
+  document.body.append(d);
+}
+document.addEventListener("visibilitychange", auftakt);
+
+auftakt();
 zeigen();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -358,10 +358,10 @@ document.addEventListener("change", async (e) => {
   if (liste) {
     S = liste.stand;
     sichern();
-    const mehrere = liste.ids.length > 1;
+    const mehrere = liste.ids.length !== 1;
     const ziel = mehrere ? "#/archiv" : `#/reise/${liste.ids[0]}`;
     if (location.hash === ziel) zeigen(); else location.hash = ziel;
-    return melden(mehrere ? `${liste.ids.length} Reisen importiert` : `„${reise(liste.ids[0]).name}“ importiert`);
+    return melden(mehrere ? `${liste.ids.length} Reisen importiert${liste.doppelt ? `, ${liste.doppelt} schon vorhanden` : ""}` : `„${reise(liste.ids[0]).name}“ importiert`);
   }
   if (!(await fragen("Sicherung einlesen?", `Sie enthält ${neu.reisen.length} ${neu.reisen.length === 1 ? "Reise" : "Reisen"} und ersetzt alles, was jetzt in der App steht.`, "Ersetzen"))) return;
   S = neu;

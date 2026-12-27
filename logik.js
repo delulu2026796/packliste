@@ -187,7 +187,7 @@ export function listeImport(stand, x, neueId) {
     if (!k) neu.kategorien.push((k = { id: neueId(), name: e.kategorie.trim(), symbol: e.symbol, an: true }));
     let d = finde(neu.dinge, e.name, (y) => y.kat === k.id);
     if (!d) neu.dinge.push((d = { id: neueId(), kat: k.id, name: e.name.trim(), menge: String(e.menge), vorlagen: "" }));
-    r.liste[d.id] = { n: e.n, p: 0, ...(e.s ? { s: true } : {}) };
+    r.liste[d.id] = { n: e.n, p: e.p ?? 0, ...(e.s ? { s: true } : {}) };
   }
   neu.reisen.push(r);
   return { stand: pruefeStand(neu), id: r.id };
@@ -198,12 +198,15 @@ export function dateiImport(stand, x, neueId) {
   const listen = x.art === "listen" ? x.listen : [x];
   if (!Array.isArray(listen) || !listen.length || listen.length > 200) throw new Error("Unbekannte Datei");
   const ids = [];
+  let doppelt = 0;
   for (const l of listen) {
+    // Mehrere Reisen auf einmal: schon vorhandene (gleicher Name, gleiche Tage) auslassen
+    if (x.art === "listen" && stand.reisen.some((r) => r.name === l?.name && r.von === l.von && r.bis === l.bis)) { doppelt++; continue; }
     const e = listeImport(stand, l, neueId);
     stand = e.stand;
     ids.push(e.id);
   }
-  return { stand, ids };
+  return { stand, ids, doppelt };
 }
 
 /* ---------- Erinnerung im Kalender: Vortag der Abreise, 18 Uhr Ortszeit ---------- */

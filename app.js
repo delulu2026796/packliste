@@ -428,10 +428,8 @@ document.addEventListener("submit", (e) => {
   if (f) { e.preventDefault(); formulare[f](e.target); }
 });
 
-/* ---------- Auftakt: der Koffer packt sich, höchstens einmal am Tag, antippen überspringt ---------- */
+/* ---------- Auftakt: der Koffer packt sich, nur beim Neustart der App (nicht bei Rückkehr aus dem Hintergrund), antippen überspringt ---------- */
 function auftakt() {
-  if (document.hidden || localStorage.getItem("packliste.auftakt") === L.heute()) return;
-  try { localStorage.setItem("packliste.auftakt", L.heute()); } catch { return; }
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const d = document.createElement("div");
   d.id = "auftakt";
@@ -442,8 +440,6 @@ function auftakt() {
   setTimeout(ende, 2600);
   document.body.append(d);
 }
-document.addEventListener("visibilitychange", auftakt);
-
 auftakt();
 zeigen();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

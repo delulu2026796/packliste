@@ -430,7 +430,6 @@ document.addEventListener("submit", (e) => {
 
 /* ---------- Auftakt: der Koffer packt sich, nur beim Neustart der App (nicht bei Rückkehr aus dem Hintergrund), antippen überspringt ---------- */
 function auftakt() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const d = document.createElement("div");
   d.id = "auftakt";
   d.setAttribute("aria-hidden", "true");

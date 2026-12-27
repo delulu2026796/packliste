@@ -252,30 +252,3 @@ export function dateiImport(stand, x, neueId) {
   }
   return { stand, ids, doppelt };
 }
-
-/* ---------- Erinnerung im Kalender: Vortag der Abreise, 18 Uhr Ortszeit ---------- */
-export const vortag = (r) => new Date((tagNr(r.von) - 1) * 86400000).toISOString().slice(0, 10);
-export function erinnerbar(r, jetzt = new Date()) {
-  const v = vortag(r), h = heute(jetzt);
-  return v > h || (v === h && jetzt.getHours() < 18);
-}
-
-export function kalender(r, jetzt = new Date()) {
-  const text = (s) => s.replace(/\s+/g, " ").replace(/[\\;,]/g, "\\$&");
-  const t = vortag(r).replaceAll("-", "");
-  const zeilen = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Packliste//DE", "METHOD:PUBLISH", "BEGIN:VEVENT",
-    `UID:${r.id}-${t}@packliste`, `DTSTAMP:${jetzt.toISOString().replace(/[-:]|\.\d+/g, "")}`,
-    `DTSTART:${t}T180000`, `DTEND:${t}T183000`,
-    `SUMMARY:${text(`Packliste prüfen: Morgen geht es los (${r.name})`)}`,
-    "TRANSP:TRANSPARENT", "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${text(`Packliste prüfen: ${r.name}`)}`, "TRIGGER:PT0M", "END:VALARM",
-    "END:VEVENT", "END:VCALENDAR",
-  ];
-  // Vorschrift: höchstens 75 Bytes je Zeile, Fortsetzung mit Leerzeichen
-  const bytes = (s) => new TextEncoder().encode(s).length;
-  return zeilen.map((z) => {
-    const teile = [""];
-    for (const c of z) bytes(teile.at(-1) + c) > 73 ? teile.push(c) : (teile[teile.length - 1] += c);
-    return teile.join("\r\n ");
-  }).join("\r\n") + "\r\n";
-}

@@ -118,7 +118,6 @@ function reiseSeite(r) {
   ${stand(L.zaehlen(e))}
   <div class="paar"><a class="knopf" href="#/reise/${r.id}/packen">Packen</a><a class="knopf hell" href="#/reise/${r.id}/planen">Planen</a></div>
   <div class="kacheln">${kacheln}${spaet.length ? `<a class="kachel spaet" href="#/reise/${r.id}/packen/spaeter">${sym("uhr")}<b>Kurz vor Abreise einpacken</b><span class="klein">${zs.fertig}/${zs.alle}</span></a>` : ""}</div>
-  ${L.erinnerbar(r) ? `<button class="knopf hell" data-a="erinnern" data-id="${r.id}">Erinnerung in den Kalender</button>` : ""}
   <a class="knopf hell" href="#/neu/${r.id}">Als Vorlage für neue Reise</a>
   <button class="knopf hell" data-a="listeAusgeben" data-id="${r.id}">Liste exportieren</button></main>`;
 }
@@ -340,12 +339,6 @@ const aktionen = {
     fertig();
   },
   ausgeben() { return teilen(JSON.stringify(S), `Packliste-Sicherung-${L.heute()}.json`); },
-  async erinnern(id) {
-    const r = reise(id);
-    if (!L.erinnerbar(r)) { zeigen(); return melden("Für eine Erinnerung am Vortag ist es zu spät."); }
-    if (!(await fragen("Erinnerung in den Kalender", `Dein Kalender meldet sich am ${tag(L.vortag(r))} um 18:00 Uhr, einen Tag vor der Abreise. Verschiebst du die Reise, lege die Erinnerung bitte neu an und lösche die alte im Kalender. Sieh danach kurz im Kalender nach, ob der Eintrag da ist.`, "Kalendereintrag öffnen"))) return;
-    return teilen(L.kalender(r), `${dateiname(r)}-Erinnerung.ics`);
-  },
   async listeAusgeben(id) {
     const r = reise(id);
     const x = await fragen("Liste exportieren", "Das PDF ist zum Ausdrucken oder Verschicken. Die App-Datei lässt sich in dieser App wieder importieren.", "App-Datei (.json)", `<button type="button" class="knopf" data-schliessen="pdf">PDF</button>`);
@@ -357,7 +350,7 @@ const aktionen = {
   einlesen() { $("datei").click(); },
 };
 const dateiname = (r) => `Packliste-${r.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "Reise"}`;
-const DATEIARTEN = { pdf: "application/pdf", ics: "text/calendar", json: "application/json" };
+const DATEIARTEN = { pdf: "application/pdf", json: "application/json" };
 async function teilen(inhalt, name) {
     const datei = new File([inhalt], name, { type: DATEIARTEN[name.split(".").pop()] });
     if (navigator.canShare?.({ files: [datei] }) && matchMedia("(pointer: coarse)").matches) {

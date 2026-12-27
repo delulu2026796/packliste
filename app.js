@@ -92,7 +92,7 @@ function neuSeite(von) {
   <label>Wohin geht es?<input name="name" maxlength="80" autocomplete="off" placeholder="z. B. Skiurlaub"></label>
   <div class="zwei"><label>Hinreise<input type="date" name="von"></label><label>Rückreise<input type="date" name="bis"></label></div>
   <label>Womit möchtest du starten?<select name="quelle">
-  <optgroup label="Vorlagen">${VORLAGEN.map((v) => `<option value="v:${v[0]}">${v[1]}</option>`).join("")}<option value="leer">Leere Liste</option></optgroup>
+  <optgroup label="Vorlagen"><option value="leer">Leere Liste</option>${VORLAGEN.map((v) => `<option value="v:${v[0]}">${v[1]}</option>`).join("")}</optgroup>
   ${alte.length ? `<optgroup label="Frühere Reisen kopieren">${alte.map((r) => `<option value="r:${r.id}" ${r.id === von ? "selected" : ""}>${esc(r.name)} (${tag(r.von)})</option>`).join("")}</optgroup>` : ""}
   </select></label><p class="hinweis klein">Die Mengen richten sich nach der Reisedauer. Du kannst danach alles ändern.</p>
   <p class="fehler" role="alert"></p><button class="knopf">Liste anlegen</button></form></main>`;

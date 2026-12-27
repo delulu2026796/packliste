@@ -55,8 +55,10 @@ const kopf = (titel, zurueck, rechts = "", unter = "") => `<header><div class="l
   <h1>${esc(titel)}</h1>${unter ? `<p class="klein">${unter}</p>` : ""}</header>`;
 const stand = (z) => `<div class="stand ${z.alle && z.fertig === z.alle ? "fertig" : ""}">${balken(z)}<p>${standText(z)}</p></div>`;
 
+const pfeil = (auf) => `<svg class="sym ${auf ? "auf" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+
 /* ---------- Ansichten ---------- */
-let offen = ""; // aufgeklappte Kategorie beim Planen, immer höchstens eine
+let offen = ""; // aufgeklappte Kategorie beim Planen und Packen, immer höchstens eine
 let nurOffenes = false;
 let suche = "";
 let alleKategorien = false;
@@ -130,7 +132,8 @@ function packSeite(r) {
     const l = sichtbar(alle);
     if (!l.length) return "";
     const z = L.zaehlen(alle);
-    return `<section class="karte ${art}" id="k-${id}"><div class="kopf">${sym(symbol)}<b>${esc(name)}</b><span>${z.fertig}/${z.alle}</span></div>${l.map(packZeile).join("")}</section>`;
+    const auf = offen === id;
+    return `<section class="karte ${art}" id="k-${id}"><button class="kopf" data-a="klappen" data-id="${id}" aria-expanded="${auf}">${sym(symbol)}<b>${esc(name)}</b><span>${z.fertig}/${z.alle}</span>${pfeil(auf)}</button>${auf ? l.map(packZeile).join("") : ""}</section>`;
   };
   const inhalt = S.kategorien.map((k) => karte(k.id, k.name, k.symbol, e.filter((x) => x.kat === k.id && !x.s))).join("") + karte("spaeter", "Kurz vor Abreise einpacken", "uhr", e.filter((x) => x.s), "spaet");
   return `${kopf(r.name, `#/reise/${r.id}`, `<a class="text" href="#/reise/${r.id}/planen">Planen</a>`)}<main class="packen">
@@ -152,7 +155,7 @@ function planListe(r) {
     const l = wort ? alle.filter((d) => d.name.toLocaleLowerCase("de").includes(wort)) : alle;
     if (wort && !l.length) return "";
     const auf = wort || offen === k.id;
-    return `<section class="karte" id="k-${k.id}"><button class="kopf" data-a="klappen" data-id="${k.id}" aria-expanded="${!!auf}">${sym(k.symbol)}<b>${esc(k.name)}</b><span class="klein">${n ? `${n} geplant` : ""}</span><svg class="sym ${auf ? "auf" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    return `<section class="karte" id="k-${k.id}"><button class="kopf" data-a="klappen" data-id="${k.id}" aria-expanded="${!!auf}">${sym(k.symbol)}<b>${esc(k.name)}</b><span class="klein">${n ? `${n} geplant` : ""}</span>${pfeil(auf)}</button>
     ${!auf ? "" : l.map((d) => {
       const x = r.liste[d.id];
       return `<div class="ding ${x ? "an" : ""}"><button class="haupt" data-a="planen" data-id="${d.id}" aria-pressed="${!!x}"><span class="kreis">${sym("haken")}</span><span>${esc(d.name)}</span></button>
@@ -203,6 +206,9 @@ let letzte = null;
 function zeigen() {
   const [a, b, c, d] = weg();
   const r = a === "reise" && reise(b);
+  const gleich = letzte === location.hash;
+  // Eine Kachel der Übersicht öffnet beim Packen gleich ihre Kategorie
+  if (!gleich && c === "packen") offen = d || "";
   let html;
   if (r) html = c === "packen" ? packSeite(r) : c === "planen" ? planSeite(r) : c === "bearbeiten" ? bearbeitenSeite(r) : reiseSeite(r);
   else if (a === "neu") html = neuSeite(reise(b) ? b : "");
@@ -210,7 +216,6 @@ function zeigen() {
   else if (a === "einstellungen") html = einstellungenSeite();
   else if (a === "kategorie" && kategorie(b) && !kategorie(b).weg) html = kategorieSeite(kategorie(b));
   else html = start();
-  const gleich = letzte === location.hash;
   const y = scrollY;
   const f = document.activeElement?.dataset;
   const ziel = f?.a ? `[data-a="${f.a}"]${f.id ? `[data-id="${f.id}"]` : ""}` : null;
@@ -440,7 +445,7 @@ function auftakt() {
   const d = document.createElement("div");
   d.id = "auftakt";
   d.setAttribute("aria-hidden", "true");
-  d.innerHTML = `<div class="packt">${["shirt", "schuh", "brille", "handy", "socke", "ausweis"].map(sym).join("")}<svg class="koffer" viewBox="13 17 74 64"><path class="griff" d="M39 31V24a4 4 0 0 1 4-4H57a4 4 0 0 1 4 4V31"/><path d="M28 34v47h-7a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8zM31.500 34h37v47h-37zM72 34h7a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8h-7z"/></svg></div><b>Packliste</b>`;
+  d.innerHTML = `<div class="packt">${["shirt", "schuh", "brille", "handy", "socke", "ausweis"].map(sym).join("")}<svg class="koffer" viewBox="13 17 74 64"><path class="spalt" d="M27 34h46v47H27z"/><path class="griff" d="M39 31V24a4 4 0 0 1 4-4H57a4 4 0 0 1 4 4V31"/><path d="M28 34v47h-7a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8zM31.500 34h37v47h-37zM72 34h7a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8h-7z"/></svg></div><b>Packliste</b>`;
   const ende = () => { d.classList.add("weg"); setTimeout(() => d.remove(), 300); };
   d.addEventListener("click", ende);
   setTimeout(ende, 3400);

@@ -91,15 +91,18 @@ function archivSeite() {
   return `${kopf("Archiv", "#/")}<main>${archiv.map((r) => `<a class="zeile" href="#/reise/${r.id}"><span><b>${esc(r.name)}</b><br><span class="klein">${zeitraum(r)}</span></span>${sym("weiter")}</a>`).join("") || `<p class="hinweis">Hier landen deine Reisen am Tag nach der Rückreise. Du kannst sie dann als Vorlage nehmen.</p>`}</main>`;
 }
 
+const nachDatum = () => [...S.reisen].sort((a, b) => b.von.localeCompare(a.von));
+const startwahl = (alte, von) => `<label>Womit möchtest du starten?<select name="quelle">
+  <optgroup label="Vorlagen"><option value="leer">Leere Liste</option>${VORLAGEN.map((v) => `<option value="v:${v[0]}">${v[1]}</option>`).join("")}</optgroup>
+  ${alte.length ? `<optgroup label="Frühere Reisen kopieren">${alte.map((r) => `<option value="r:${r.id}" ${r.id === von ? "selected" : ""}>${esc(r.name)} (${tag(r.von)})</option>`).join("")}</optgroup>` : ""}
+  </select></label>`;
+
 function neuSeite(von) {
-  const alte = [...S.reisen].sort((a, b) => b.von.localeCompare(a.von));
+  const alte = nachDatum();
   return `${kopf("Neue Reise", von ? `#/reise/${von}` : "#/")}<main><form data-form="neu" novalidate>
   <label>Wohin geht es?<input name="name" maxlength="80" autocomplete="off" placeholder="z. B. Skiurlaub"></label>
   <div class="zwei"><label>Hinreise<input type="date" name="von"></label><label>Rückreise<input type="date" name="bis"></label></div>
-  <label>Womit möchtest du starten?<select name="quelle">
-  <optgroup label="Vorlagen"><option value="leer">Leere Liste</option>${VORLAGEN.map((v) => `<option value="v:${v[0]}">${v[1]}</option>`).join("")}</optgroup>
-  ${alte.length ? `<optgroup label="Frühere Reisen kopieren">${alte.map((r) => `<option value="r:${r.id}" ${r.id === von ? "selected" : ""}>${esc(r.name)} (${tag(r.von)})</option>`).join("")}</optgroup>` : ""}
-  </select></label><p class="hinweis klein">Die Mengen richten sich nach der Reisedauer. Du kannst danach alles ändern.</p>
+  ${startwahl(alte, von)}<p class="hinweis klein">Die Mengen richten sich nach der Reisedauer. Du kannst danach alles ändern.</p>
   <p class="fehler" role="alert"></p><button class="knopf">Liste anlegen</button></form></main>`;
 }
 
@@ -179,7 +182,7 @@ function bearbeitenSeite(r) {
   return `${kopf("Reise bearbeiten", `#/reise/${r.id}`)}<main><form data-form="bearbeiten" data-id="${r.id}" novalidate>
   <label>Name<input name="name" maxlength="80" autocomplete="off" value="${esc(r.name)}"></label>
   <div class="zwei"><label>Hinreise<input type="date" name="von" value="${r.von}"></label><label>Rückreise<input type="date" name="bis" value="${r.bis}"></label></div>
-  <p class="hinweis klein">Ändert sich die Reisedauer, passen sich die vorgeschlagenen Mengen an. Von dir geänderte Zahlen bleiben.</p>
+  ${istLeer(r) ? startwahl(nachDatum().filter((x) => x !== r)) : `<p class="hinweis klein">Ändert sich die Reisedauer, passen sich die vorgeschlagenen Mengen an. Von dir geänderte Zahlen bleiben.</p>`}
   <p class="fehler" role="alert"></p><button class="knopf">Speichern</button></form>
   <button class="knopf hell" data-a="entpacken" data-id="${r.id}">Alle Häkchen entfernen</button>
   <button class="knopf hell" data-a="reiseLoeschen" data-id="${r.id}">Reise löschen</button></main>`;
@@ -413,15 +416,17 @@ function pruefeFormular(form) {
   form.querySelector(".fehler").textContent = fehler;
   return fehler ? null : { ...w, name };
 }
+function ausQuelle(quelle, tage) {
+  const [art, id] = quelle.split(":");
+  return art === "v" ? L.ausVorlage(S, id, tage) : art === "r" ? L.kopie(S, reise(id), tage) : {};
+}
+const istLeer = (r) => !Object.keys(r.liste).length;
 const formulare = {
   neu(form) {
     const w = pruefeFormular(form);
     if (!w) return;
     const r = { id: neueId(), name: w.name, von: w.von, bis: w.bis, liste: {} };
-    const tage = L.reisetage(r);
-    const [art, id] = w.quelle.split(":");
-    if (art === "v") r.liste = L.ausVorlage(S, id, tage);
-    if (art === "r") r.liste = L.kopie(S, reise(id), tage);
+    r.liste = ausQuelle(w.quelle, L.reisetage(r));
     S.reisen.push(r);
     sichern();
     navigator.storage?.persist?.();
@@ -435,8 +440,11 @@ const formulare = {
     const alt = L.reisetage(r);
     Object.assign(r, { name: w.name, von: w.von, bis: w.bis });
     if (L.reisetage(r) !== alt) r.liste = L.anpassen(S, r.liste, alt, L.reisetage(r));
+    // Vorlage nachträglich: nur solange noch nichts auf der Liste steht
+    const gefuellt = w.quelle && istLeer(r);
+    if (gefuellt) r.liste = ausQuelle(w.quelle, L.reisetage(r));
     sichern();
-    location.hash = `#/reise/${r.id}`;
+    if (gefuellt && !istLeer(r)) { entfernt.clear(); offen = ""; location.replace(`#/reise/${r.id}/planen`); } else location.hash = `#/reise/${r.id}`;
   },
   ding(form) {
     const name = sauber(form.elements.name.value);

@@ -54,7 +54,8 @@ const ROH = [
 // Kennung aus dem Namen; einmal vergeben, nie ändern (gespeicherte Reisen verweisen darauf)
 const kuerzel = (s) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export function startbestand() {
+// Bestand mit den ursprünglichen Namen (daraus entstehen die Kennungen); nur für alte gespeicherte Stände
+export function rohbestand() {
   const kategorien = [];
   const dinge = [];
   for (const [id, name, symbol, an, liste] of ROH) {
@@ -66,3 +67,76 @@ export function startbestand() {
   }
   return { version: 4, kategorien, dinge, reisen: [] };
 }
+
+// Einheitliche Namen (vom Nutzer am 27.12.2026 festgelegt): Gleiches heißt überall gleich und wird zusammen abgehakt.
+// Namen in ROH bleiben, wie sie sind, weil die Kennungen daran hängen; neue Umbenennungen hier eintragen.
+const EINHEITLICH = {
+  "Wasserflasche": ["Wasserflasche (leer)", "Trinkflasche"],
+  "Nackenkissen": ["Flugkissen", "Nackenhörnchen / -kissen"],
+  "Ohropax": ["Ohrstöpsel", "Gehörschutz"],
+  "Feuchttücher": ["Feuchte Tücher"],
+  "Girokarte": ["EC / Maestro Karte"],
+  "Reisepass": ["Pass"],
+  "Krankenversicherungskarte": ["Versicherungskarten"],
+  "Schlüssel": ["Hausschlüssel"],
+  "Lippenpflegestift / Labello": ["Lippenschutz"],
+  "Desinfektionsspray": ["Desinfektionspray", "Hand-Desinfektion", "Desinfektion"],
+  "Steckdosenleiste": ["Verteilersteckdose"],
+  "Sportbekleidung": ["Sportkleidung"],
+  "Lange Unterwäsche": ["Skiunterwäsche", "Funktionsunterwäsche"],
+  "Sonnenhut oder Kappe": ["Sonnenhut"],
+  "Tagesrucksack": ["Tagesrucksack für Landgänge"],
+  "Eintrittskarten": ["Eintrittskarte"],
+  "Buch": ["Bücher / Zeitschriften"],
+  "Kopfkissen": ["Kissen"],
+  "Wasserschuhe": ["Schwimmschuhe"],
+  "Taucherbrille": ["Tauchmaske"],
+  "Powerbank": ["Power banks"],
+  "Massagepistole": ["Massage gun"],
+  "Persönliche Medikamente": ["Wichtige eigene Medikamente"],
+  "Blumen gießen": ["Wer gießt Blumen?"],
+  "Müll rausbringen": ["Müll entsorgen"],
+  "Zeichensachen": ["Mal- bzw. Zeichnenausrüstung"],
+  "Flip Flops": ["Badelatschen"],
+  "Musikbox": ["JBL Xtreme"],
+  "Schal": ["Großer Schal"],
+  "Reiseunterlagen": ["Buchungsunterlagen"],
+  "Bordkarte": ["Bordkarte und Hotelunterlagen"],
+};
+// Wechselwäsche im Personal Item heißt absichtlich anders als die Wäsche im Koffer, damit sie einzeln abgehakt wird
+const NUR_IN = { "personal item": { "bikini": "Wechsel-Bikini", "t-shirt": "Wechsel-T-Shirt", "slip": "Wechsel-Slip" } };
+const klein = (s) => s.trim().toLocaleLowerCase("de");
+const NEU = new Map(Object.entries(EINHEITLICH).flatMap(([neu, alte]) => alte.map((a) => [klein(a), neu])));
+export const einheitlich = (name, kategorie) => NUR_IN[klein(kategorie)]?.[klein(name)] || NEU.get(klein(name)) || name;
+
+// Namen umstellen; was danach in derselben Kategorie doppelt wäre, wird ein Gegenstand (auch in allen Reisen)
+export function vereinheitlichen(stand) {
+  const kat = new Map(stand.kategorien.map((k) => [k.id, k.name]));
+  const dinge = stand.dinge.map((d) => ({ ...d, name: einheitlich(d.name, kat.get(d.kat)) }));
+  const hiess = new Map(stand.dinge.map((d) => [d.id, d.name]));
+  const ziel = new Map();
+  for (const d of dinge) {
+    if (d.name === hiess.get(d.id) || ziel.has(d.id)) continue;
+    const gruppe = dinge.filter((y) => y.kat === d.kat && klein(y.name) === klein(d.name));
+    const da = gruppe.filter((y) => !y.weg);
+    const bleibt = da.find((y) => y.name === hiess.get(y.id)) || da[0] || gruppe[0];
+    for (const y of gruppe) {
+      ziel.set(y.id, bleibt.id);
+      if (y !== bleibt && !y.weg) bleibt.vorlagen = [...new Set(bleibt.vorlagen + y.vorlagen)].join("");
+    }
+  }
+  const reisen = stand.reisen.map((r) => {
+    const liste = {};
+    for (const [id, e] of Object.entries(r.liste)) {
+      const z = ziel.get(id) || id, a = liste[z];
+      if (!a) { liste[z] = e; continue; }
+      // Beide standen auf der Liste: gepackt nur, wenn beide gepackt waren
+      const n = Math.max(a.n, e.n), fertig = a.p >= a.n && e.p >= e.n;
+      liste[z] = { n, p: fertig ? n : Math.min(Math.max(a.p, e.p), n - 1), ...(a.s || e.s ? { s: true } : {}) };
+    }
+    return { ...r, liste };
+  });
+  return { version: 5, kategorien: stand.kategorien, dinge: dinge.filter((d) => (ziel.get(d.id) || d.id) === d.id), reisen };
+}
+
+export const startbestand = () => vereinheitlichen(rohbestand());

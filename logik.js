@@ -1,5 +1,5 @@
 // Rechenregeln ohne Oberfläche (geprüft in tests/logik.test.mjs)
-import { VORLAGEN, startbestand } from "./daten.js";
+import { VORLAGEN, einheitlich, rohbestand, vereinheitlichen } from "./daten.js";
 
 export function heute(d = new Date()) {
   const z = (n) => String(n).padStart(2, "0");
@@ -115,7 +115,7 @@ export function zaehlen(eintraege) {
 export function pruefeStand(x) {
   const text = (s, max) => typeof s === "string" && s.length > 0 && s.length <= max;
   const kennung = (s) => typeof s === "string" && /^[a-z0-9-]{1,60}$/.test(s);
-  if (!x || ![1, 2, 3, 4].includes(x.version) || ![x.kategorien, x.dinge, x.reisen].every(Array.isArray)) throw new Error("Unbekannte Datei");
+  if (!x || ![1, 2, 3, 4, 5].includes(x.version) || ![x.kategorien, x.dinge, x.reisen].every(Array.isArray)) throw new Error("Unbekannte Datei");
   const kategorien = x.kategorien.map((k) => {
     if (!kennung(k?.id) || !text(k.name, 80)) throw new Error("Kategorie fehlerhaft");
     return { id: k.id, name: k.name, symbol: kennung(k.symbol) ? k.symbol : "punkte", an: !!k.an, ...(k.weg ? { weg: true } : {}) };
@@ -135,31 +135,31 @@ export function pruefeStand(x) {
     }
     return { id: r.id, name: r.name, von: r.von, bis: r.bis, liste };
   });
-  let stand = { version: 4, kategorien, dinge, reisen };
+  let stand = { version: 5, kategorien, dinge, reisen };
   if (x.version === 1) stand = aktualisieren(stand);
   if (x.version < 3) stand = neueMengen(stand);
   // Spielkarten sollen immer mit, dafür muss ihre Kategorie eingeschaltet sein
   if (x.version < 4) stand.kategorien.filter((k) => k.id === "spiele").forEach((k) => (k.an = true));
-  return stand;
+  return x.version < 5 ? vereinheitlichen(stand) : stand;
 }
 
 // Gespeicherter Bestand mit einzelnen fehlerhaften Einträgen: nur diese weglassen, zu lange Namen kürzen
 export function retten(x) {
   const kurz = (l) => (Array.isArray(l) ? l : []).filter((e) => e && typeof e === "object").map((e) => ({ ...e, name: (typeof e.name === "string" && e.name.slice(0, 80)) || "Ohne Namen" }));
   const geht = (teil) => {
-    try { return !!pruefeStand({ version: 4, kategorien: [], dinge: [], reisen: [], ...teil }); } catch { return false; }
+    try { return !!pruefeStand({ version: 5, kategorien: [], dinge: [], reisen: [], ...teil }); } catch { return false; }
   };
   const kategorien = kurz(x?.kategorien).filter((k) => geht({ kategorien: [k] }));
   if (!kategorien.length) throw new Error("Nichts zu retten");
   const dinge = kurz(x.dinge).filter((d) => geht({ kategorien, dinge: [d] }));
   const reisen = kurz(x.reisen).filter((r) => geht({ reisen: [r] }));
-  return pruefeStand({ version: [1, 2, 3].includes(x.version) ? x.version : 4, kategorien, dinge, reisen });
+  return pruefeStand({ version: [1, 2, 3, 4].includes(x.version) ? x.version : 5, kategorien, dinge, reisen });
 }
 
 // Bis Version 2 stand bei vielem nur "1": Vorgaben und noch nicht geänderte Mengen auf die Reisedauer umstellen
 function neueMengen(stand) {
   const frueher = { "kleidung-pullover": "2", "kleidung-lange-hosen": "2", "kleidung-bh": "2", "kleidung-langarmshirt": "2" };
-  const vorgabe = new Map(startbestand().dinge.map((d) => [d.id, d]));
+  const vorgabe = new Map(rohbestand().dinge.map((d) => [d.id, d]));
   for (const d of stand.dinge) {
     const v = vorgabe.get(d.id);
     if (!v) continue;
@@ -179,7 +179,7 @@ function neueMengen(stand) {
 
 // Alter Startbestand (Version 1) auf den neuen umstellen. Reisen, Eigenes und die Schalter bleiben.
 function aktualisieren(alt) {
-  const neu = startbestand();
+  const neu = rohbestand();
   const gleich = (a, b) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
   for (const k of neu.kategorien) {
     const a = alt.kategorien.find((y) => y.id === k.id);
@@ -206,7 +206,7 @@ function aktualisieren(alt) {
 export function listeExport(stand, r) {
   const kat = Object.fromEntries(stand.kategorien.map((k) => [k.id, k]));
   return {
-    art: "liste", version: 1, name: r.name, von: r.von, bis: r.bis,
+    art: "liste", version: 1, namen: 5, name: r.name, von: r.von, bis: r.bis,
     dinge: stand.dinge.filter((d) => r.liste[d.id]).map((d) => ({
       kategorie: kat[d.kat].name, symbol: kat[d.kat].symbol, name: d.name, menge: d.menge, n: r.liste[d.id].n, ...(r.liste[d.id].s ? { s: true } : {}),
     })),
@@ -227,8 +227,10 @@ export function listeImport(stand, x, neueId) {
     if (typeof e?.kategorie !== "string" || typeof e.name !== "string" || !klein(e.kategorie) || !klein(e.name) || !Number.isInteger(e.n) || e.n < 1 || e.n > 999) throw new Error("Gegenstand fehlerhaft");
     let k = finde(neu.kategorien, e.kategorie);
     if (!k) neu.kategorien.push((k = { id: neueId(), name: e.kategorie.trim(), symbol: e.symbol, an: true }));
-    let d = finde(neu.dinge, e.name, (y) => y.kat === k.id);
-    if (!d) neu.dinge.push((d = { id: neueId(), kat: k.id, name: e.name.trim(), menge: String(e.menge), vorlagen: "" }));
+    // Ältere Dateien kennen die einheitlichen Namen noch nicht
+    const name = x.namen >= 5 ? e.name.trim() : einheitlich(e.name.trim(), k.name);
+    let d = finde(neu.dinge, name, (y) => y.kat === k.id);
+    if (!d) neu.dinge.push((d = { id: neueId(), kat: k.id, name, menge: String(e.menge), vorlagen: "" }));
     // Zweimal derselbe Name in einer Kategorie: zusammenzählen, damit nichts verloren geht
     const da = r.liste[d.id] || { n: 0, p: 0 };
     r.liste[d.id] = { n: Math.min(999, da.n + e.n), p: da.p + (e.p ?? 0), ...(e.s || da.s ? { s: true } : {}) };

@@ -103,6 +103,11 @@ h2 { font-size: 17px; margin: 24px 0 10px; letter-spacing: -.01em; }
 /* Formulare */
 label { display: block; font-weight: 600; margin: 0 0 16px; min-width: 0; flex: 1; }
 input, select { display: block; width: 100%; min-width: 0; min-height: 50px; margin-top: 6px; border: 1.5px solid #8298B1; border-radius: 12px; background: #fff; padding: 10px 12px; font-size: 17px; font-weight: 400; -webkit-appearance: none; appearance: none; }
+/* Nur iPhone: Dort säße das Datum sonst etwas zu hoch im Feld; Schrift wie in allen anderen Feldern */
+@supports (-webkit-touch-callout: none) {
+  input[type=date] { display: flex; align-items: center; justify-content: center; line-height: normal; }
+  input[type=date]::-webkit-date-and-time-value { margin: 0; padding: 0; min-height: 0; height: auto; font: inherit; line-height: normal; text-align: center; }
+}
 .zwei { display: flex; gap: 10px; }
 .fehler { color: #A3141C; font-weight: 600; margin: 0; min-height: 22px; }
 .neu { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; border-top: 1px solid var(--linie); }

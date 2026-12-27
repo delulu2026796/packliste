@@ -120,7 +120,7 @@ dialog p { margin: 0 0 8px; }
 #auftakt.weg { opacity: 0; pointer-events: none; }
 #auftakt b { position: absolute; left: 0; right: 0; top: calc((100% - var(--leiste)) / 2 + 88px); text-align: center; font-size: 34px; letter-spacing: -.03em; line-height: 1.1; }
 .packt { position: relative; width: 156px; padding-top: 64px; margin-top: -64px; }
-.packt .sym { position: absolute; top: 0; left: 8px; width: 38px; height: 38px; color: #FFD43B; animation: hinein 1s .2s ease-in both; }
+.packt .sym { position: absolute; top: 0; left: 8px; width: 38px; height: 38px; color: var(--creme); animation: hinein 1s .2s ease-in both; }
 .packt .sym:nth-child(2) { left: 110px; animation-delay: .55s; }
 .packt .sym:nth-child(3) { left: 59px; animation-delay: .9s; }
 .packt .sym:nth-child(4) { animation-delay: 1.25s; }

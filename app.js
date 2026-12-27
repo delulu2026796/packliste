@@ -437,6 +437,9 @@ function auftakt() {
   const ende = () => { d.classList.add("weg"); setTimeout(() => d.remove(), 300); };
   d.addEventListener("click", ende);
   setTimeout(ende, 2600);
+  // Vom Startbildschirm geöffnet beginnt die Seite erst unter der Uhrzeit-Leiste
+  const leiste = navigator.standalone && innerHeight > innerWidth ? screen.height - innerHeight : 0;
+  if (leiste > 0 && leiste < 80) d.style.setProperty("--leiste", `${leiste}px`);
   document.body.append(d);
 }
 auftakt();

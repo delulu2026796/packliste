@@ -16,28 +16,33 @@ function laden() {
     return L.pruefeStand(JSON.parse(roh));
   } catch {
     // Nichts überschreiben: den unlesbaren Stand aufheben
-    try { localStorage.setItem(`${SPEICHER}.defekt`, roh); } catch { /* Speicher voll: die App soll trotzdem starten */ }
-    setTimeout(() => melden("Die gespeicherten Listen waren nicht lesbar."), 3800); // erst nach dem Startbild
-    return startbestand();
+    const ablage = `${SPEICHER}.defekt`;
+    try { localStorage.setItem(localStorage.getItem(ablage) ? `${ablage}2` : ablage, roh); } catch { /* Speicher voll: die App soll trotzdem starten */ }
+    let da = startbestand(), text = "Die gespeicherten Listen waren nicht lesbar.";
+    try { da = L.retten(JSON.parse(roh)); text = "Ein Teil der gespeicherten Listen war nicht lesbar."; } catch { /* nichts zu retten */ }
+    setTimeout(() => melden(text), 3800); // erst nach dem Startbild
+    return da;
   }
 }
 let S = laden();
 function sichern() {
   try {
     localStorage.setItem(SPEICHER, JSON.stringify(S));
+    return true;
   } catch {
-    melden("Speichern hat nicht geklappt. Ist der Speicher voll?");
+    melden("Speichern hat nicht geklappt. Ist der Speicher voll?", 8000);
+    return false;
   }
 }
 window.addEventListener("storage", (e) => {
-  if (e.key === SPEICHER) { S = laden(); zeigen(); }
+  if (e.key === SPEICHER) { S = laden(); if (!document.querySelector('[data-form="neu"],[data-form="bearbeiten"]')) zeigen(); }
 });
 
 let uhr;
-function melden(text) {
+function melden(text, dauer = 2200) {
   $("meldung").textContent = text;
   clearTimeout(uhr);
-  uhr = setTimeout(() => ($("meldung").textContent = ""), 2200);
+  uhr = setTimeout(() => ($("meldung").textContent = ""), dauer);
 }
 
 /* ---------- Hilfen ---------- */
@@ -195,7 +200,7 @@ const REGELN = [["1", "1 Stück"], ["2", "2 Stück"], ["3", "3 Stück"], ["4", "
 function kategorieSeite(k) {
   const l = S.dinge.filter((d) => d.kat === k.id && !d.weg);
   return `${kopf(k.name, "#/einstellungen", `<button class="text" data-a="katName" data-id="${k.id}">Umbenennen</button>`)}<main>
-  <div class="karte">${l.map((d) => `<div class="ding"><button class="haupt" data-a="dingBearbeiten" data-id="${d.id}"><span style="flex:1">${esc(d.name)}</span><span class="klein" style="padding-right:8px">${(REGELN.find((x) => x[0] === d.menge) || ["", `${d.menge} Stück`])[1]}</span></button></div>`).join("") || `<p class="leer">Noch keine Gegenstände.</p>`}
+  <div class="karte">${l.map((d) => `<div class="ding"><button class="haupt" data-a="dingBearbeiten" data-id="${d.id}"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(d.name)}</span><span class="klein" style="padding-right:8px">${(REGELN.find((x) => x[0] === d.menge) || ["", `${d.menge} Stück`])[1]}</span></button></div>`).join("") || `<p class="leer">Noch keine Gegenstände.</p>`}
   <form class="neu" data-form="ding" data-kat="${k.id}"><input name="name" maxlength="80" autocomplete="off" placeholder="Neuer Gegenstand" aria-label="Neuer Gegenstand"><button class="rund" aria-label="Hinzufügen">${sym("plus")}</button></form></div>
   <button class="knopf hell" data-a="katLoeschen" data-id="${k.id}">Kategorie löschen</button></main>`;
 }
@@ -203,6 +208,7 @@ function kategorieSeite(k) {
 /* ---------- Anzeigen ---------- */
 const weg = () => location.hash.replace(/^#\/?/, "").split("/");
 let letzte = null;
+const stelle = {};
 function zeigen() {
   const [a, b, c, d] = weg();
   const r = a === "reise" && reise(b);
@@ -220,12 +226,19 @@ function zeigen() {
   const f = document.activeElement?.dataset;
   const ziel = f?.a ? `[data-a="${f.a}"]${f.id ? `[data-id="${f.id}"]` : ""}` : null;
   $("app").className = startseite ? "start" : "";
+  // Angefangene Eingaben bleiben stehen, wenn man zwischendurch etwas anderes antippt
+  const getippt = gleich ? [...document.querySelectorAll("#app form.neu")].map((x) => [x.dataset.kat, x.elements.name.value]) : [];
   $("app").innerHTML = html;
+  for (const x of document.querySelectorAll("#app form.neu")) x.elements.name.value = getippt.find((g) => g[0] === x.dataset.kat)?.[1] || "";
   if (gleich) {
     scrollTo(0, y);
     if (ziel) $("app").querySelector(ziel)?.focus({ preventScroll: true });
   } else {
-    scrollTo(0, 0);
+    // Aus einer Kategorie oder Reise zurück: Die lange Liste steht noch da, wo man war
+    const von = (letzte || "").split("/")[1];
+    stelle[letzte] = y;
+    const zurueck = (a === "einstellungen" && von === "kategorie") || (a === "archiv" && von === "reise");
+    scrollTo(0, zurueck ? stelle[location.hash] || 0 : 0);
     if (c === "packen" && d) $(`k-${d}`)?.scrollIntoView();
   }
   letzte = location.hash;
@@ -256,19 +269,23 @@ function fragen(titel, text, knopf, inhalt = "") {
 
 /* ---------- Aktionen ---------- */
 const aktuelle = () => reise(weg()[1]);
-const fertig = () => { sichern(); zeigen(); };
+const fertig = () => { const ok = sichern(); zeigen(); return ok; };
+const sauber = (s) => s.trim().slice(0, 80).trim();
+// Versehentlich herausgenommen und gleich wieder angetippt: Menge, Häkchen und Uhr sind wieder da
+const entfernt = new Map();
+const herausnehmen = (r, id) => { entfernt.set(r.id + id, r.liste[id]); delete r.liste[id]; };
 const aktionen = {
   packen(id) { const l = aktuelle().liste, x = l[id]; L.abhaken(S, l, id, x.p >= x.n ? 0 : x.n); fertig(); },
-  einzeln(id) { const l = aktuelle().liste; L.abhaken(S, l, id, l[id].p + 1); fertig(); },
+  einzeln(id) { const l = aktuelle().liste; L.abhaken(S, l, id, l[id].p + 1, false); fertig(); },
   spaeter(id) {
     const x = aktuelle().liste[id];
     if (x.s) delete x.s; else x.s = true;
-    fertig();
-    melden(x.s ? `${ding(id).name}: kurz vor Abreise einpacken` : `${ding(id).name}: zurück in der Kategorie`);
+    if (fertig()) melden(x.s ? `${ding(id).name}: kurz vor Abreise einpacken` : `${ding(id).name}: zurück in der Kategorie`);
   },
   nurOffenes() { nurOffenes = !nurOffenes; zeigen(); },
   alleKategorien() { alleKategorien = true; zeigen(); },
   klappen(id) {
+    if (suche.trim() && $("suche")) return; // bei der Suche ist alles aufgeklappt
     const oben = () => $(`k-${id}`).getBoundingClientRect().top;
     const vorher = oben();
     offen = offen === id ? "" : id;
@@ -278,14 +295,15 @@ const aktionen = {
   },
   planen(id) {
     const r = aktuelle();
-    if (r.liste[id]) delete r.liste[id];
+    if (r.liste[id]) herausnehmen(r, id);
+    else if (entfernt.has(r.id + id)) r.liste[id] = entfernt.get(r.id + id);
     else L.einplanen(S, r.liste, id, L.reisetage(r));
     fertig();
   },
   mehr(id) { const x = aktuelle().liste[id]; x.n = Math.min(999, x.n + 1); fertig(); },
   weniger(id) {
     const r = aktuelle(), x = r.liste[id];
-    if (x.n === 1) delete r.liste[id]; else { x.n--; x.p = Math.min(x.p, x.n); }
+    if (x.n === 1) herausnehmen(r, id); else { x.n--; x.p = Math.min(x.p, x.n); }
     fertig();
   },
   schalten(id) { const k = kategorie(id); k.an = !k.an; fertig(); },
@@ -303,7 +321,7 @@ const aktionen = {
   },
   async katName(id) {
     const x = await fragen("Kategorie umbenennen", "", "Speichern", `<label>Name<input name="name" maxlength="80" required value="${esc(kategorie(id).name)}"></label>`);
-    if (x?.name.trim()) { kategorie(id).name = x.name.trim(); fertig(); }
+    if (x?.name.trim()) { kategorie(id).name = sauber(x.name); fertig(); }
   },
   async katLoeschen(id) {
     if (!(await fragen(`„${kategorie(id).name}“ löschen?`, "Bei bereits geplanten Reisen bleiben die Gegenstände erhalten. Zum Ausblenden genügt der Schalter in den Einstellungen.", "Löschen"))) return;
@@ -315,16 +333,17 @@ const aktionen = {
     const d = ding(id);
     const regeln = REGELN.some((x) => x[0] === d.menge) ? REGELN : [[d.menge, `${d.menge} Stück`], ...REGELN];
     const x = await fragen("Gegenstand ändern", "", "Speichern", `<label>Name<input name="name" maxlength="80" required value="${esc(d.name)}"></label><label>Vorgeschlagene Menge<select name="menge">${regeln.map((m) => `<option value="${m[0]}" ${m[0] === d.menge ? "selected" : ""}>${m[1]}</option>`).join("")}</select></label><button type="button" class="knopf hell" data-schliessen="loeschen" style="border:0">Gegenstand löschen</button>`);
-    if (!x) return;
-    if (x.wahl === "loeschen") d.weg = true;
-    else if (x.name.trim()) { d.name = x.name.trim(); d.menge = x.menge; }
+    const jetzt = ding(id);
+    if (!x || !jetzt) return;
+    if (x.wahl === "loeschen") jetzt.weg = true;
+    else if (x.name.trim()) { jetzt.name = sauber(x.name); jetzt.menge = x.menge; }
     fertig();
   },
   ausgeben() { return teilen(JSON.stringify(S), `Packliste-Sicherung-${L.heute()}.json`); },
   async erinnern(id) {
     const r = reise(id);
     if (!L.erinnerbar(r)) { zeigen(); return melden("Für eine Erinnerung am Vortag ist es zu spät."); }
-    if (!(await fragen("Erinnerung in den Kalender", `Dein Kalender meldet sich am ${tag(L.vortag(r))} um 18:00 Uhr, einen Tag vor der Abreise. Verschiebst du die Reise, lege die Erinnerung bitte neu an und lösche die alte im Kalender.`, "Kalendereintrag öffnen"))) return;
+    if (!(await fragen("Erinnerung in den Kalender", `Dein Kalender meldet sich am ${tag(L.vortag(r))} um 18:00 Uhr, einen Tag vor der Abreise. Verschiebst du die Reise, lege die Erinnerung bitte neu an und lösche die alte im Kalender. Sieh danach kurz im Kalender nach, ob der Eintrag da ist.`, "Kalendereintrag öffnen"))) return;
     return teilen(L.kalender(r), `${dateiname(r)}-Erinnerung.ics`);
   },
   async listeAusgeben(id) {
@@ -342,17 +361,29 @@ const DATEIARTEN = { pdf: "application/pdf", ics: "text/calendar", json: "applic
 async function teilen(inhalt, name) {
     const datei = new File([inhalt], name, { type: DATEIARTEN[name.split(".").pop()] });
     if (navigator.canShare?.({ files: [datei] }) && matchMedia("(pointer: coarse)").matches) {
-      try { await navigator.share({ files: [datei] }); return; } catch (e) { if (e.name === "AbortError") return; }
+      try { await navigator.share({ files: [datei] }); return; } catch (e) { if (["AbortError", "InvalidStateError"].includes(e.name)) return; }
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(datei);
     a.download = datei.name;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+let gezaehlt = { um: -9999 }, verschwunden = { um: -9999 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("#app [data-a]");
-  if (b) aktionen[b.dataset.a](b.dataset.id);
+  if (!b) return;
+  const { a, id } = b.dataset, jetzt = performance.now();
+  if (["packen", "einzeln", "spaeter"].includes(a)) {
+    // Ein Tipp zu viel: Das letzte Stück ist gezählt, darunter liegt jetzt die ganze Zeile
+    if (a === "packen" && gezaehlt.id === id && jetzt - gezaehlt.um < 700) return;
+    // Doppeltipp: Die Zeile ist verschwunden, unter dem Finger liegt schon die nächste
+    if (verschwunden.id !== id && jetzt - verschwunden.um < 450) return;
+    aktionen[a](id);
+    const x = aktuelle().liste[id];
+    if (a === "einzeln" && x.p >= x.n) gezaehlt = { id, um: jetzt };
+    if (a === "spaeter" || (nurOffenes && x.p >= x.n)) verschwunden = { id, um: jetzt };
+  } else aktionen[a](id);
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "suche") { suche = e.target.value; $("planliste").innerHTML = planListe(aktuelle()); }
@@ -369,22 +400,22 @@ document.addEventListener("change", async (e) => {
   } catch { return melden("Diese Datei ist keine lesbare Packliste."); }
   if (liste) {
     S = liste.stand;
-    sichern();
+    const ok = sichern();
     navigator.storage?.persist?.();
     const mehrere = liste.ids.length !== 1;
     const ziel = mehrere ? "#/archiv" : `#/reise/${liste.ids[0]}`;
     if (location.hash === ziel) zeigen(); else location.hash = ziel;
-    return melden(mehrere ? `${liste.ids.length} Reisen importiert${liste.doppelt ? `, ${liste.doppelt} schon vorhanden` : ""}` : `„${reise(liste.ids[0]).name}“ importiert`);
+    return ok && melden(mehrere ? `${liste.ids.length} Reisen importiert${liste.doppelt ? `, ${liste.doppelt} schon vorhanden` : ""}` : `„${reise(liste.ids[0]).name}“ importiert`);
   }
   if (!(await fragen("Sicherung einlesen?", `Sie enthält ${neu.reisen.length} ${neu.reisen.length === 1 ? "Reise" : "Reisen"} und ersetzt alles, was jetzt in der App steht.`, "Ersetzen"))) return;
   S = neu;
-  fertig();
-  melden("Sicherung eingelesen.");
+  entfernt.clear();
+  if (fertig()) melden("Sicherung eingelesen.");
 });
 
 function pruefeFormular(form) {
   const w = Object.fromEntries(new FormData(form));
-  const name = w.name.trim();
+  const name = sauber(w.name);
   const fehler = !name ? "Bitte gib der Reise einen Namen." : !L.istDatum(w.von) || !L.istDatum(w.bis) ? "Bitte wähle Hin- und Rückreise aus." : w.bis < w.von ? "Die Rückreise liegt vor der Hinreise." : "";
   form.querySelector(".fehler").textContent = fehler;
   return fehler ? null : { ...w, name };
@@ -415,9 +446,10 @@ const formulare = {
     location.hash = `#/reise/${r.id}`;
   },
   ding(form) {
-    const name = form.elements.name.value.trim();
+    const name = sauber(form.elements.name.value);
     if (!name) return;
     const kat = form.dataset.kat;
+    form.elements.name.value = "";
     const gleich = (d) => d.kat === kat && d.name.toLocaleLowerCase("de") === name.toLocaleLowerCase("de");
     let d = S.dinge.find((x) => gleich(x) && !x.weg) || S.dinge.find(gleich);
     if (d) delete d.weg;
@@ -428,7 +460,7 @@ const formulare = {
     document.querySelector(`form[data-kat="${kat}"] input`)?.focus({ preventScroll: true });
   },
   kategorie(form) {
-    const name = form.elements.name.value.trim();
+    const name = sauber(form.elements.name.value);
     if (!name) return;
     // Gibt es die Kategorie schon, öffnet sich diese statt einer zweiten gleichen
     let k = S.kategorien.find((x) => !x.weg && x.name.trim().toLocaleLowerCase("de") === name.toLocaleLowerCase("de"));

@@ -76,7 +76,8 @@ export function anpassen(stand, liste, tageAlt, tageNeu) {
 export function kopie(stand, reise, tage) {
   const liste = anpassen(stand, reise.liste, reisetage(reise), tage);
   for (const id of Object.keys(liste)) {
-    if (stand.dinge.find((d) => d.id === id).weg) delete liste[id];
+    const d = stand.dinge.find((y) => y.id === id);
+    if (d.weg || stand.kategorien.find((k) => k.id === d.kat).weg) delete liste[id];
     else liste[id] = { ...liste[id], ...neuerEintrag(id, liste[id].n) };
   }
   return liste;
@@ -84,13 +85,17 @@ export function kopie(stand, reise, tage) {
 
 // Steht derselbe Gegenstand (gleicher Name) in mehreren Kategorien der Reise, wird er überall zusammen abgehakt
 const wortlaut = (d) => d.name.trim().toLocaleLowerCase("de");
-export function abhaken(stand, liste, id, p) {
+// „ganz“: die ganze Zeile angetippt. Beim Zählen einzelner Stücke verliert der andere nichts und wird nur fertig, wenn er nicht mehr Stücke braucht
+export function abhaken(stand, liste, id, p, ganz = true) {
   const wort = wortlaut(stand.dinge.find((d) => d.id === id));
   const x = liste[id];
   x.p = Math.min(p, x.n);
   for (const d of stand.dinge) {
     const e = liste[d.id];
-    if (e && d.id !== id && wortlaut(d) === wort) e.p = x.p === x.n ? e.n : Math.min(x.p, e.n - 1);
+    if (!e || d.id === id || wortlaut(d) !== wort) continue;
+    if (x.p === x.n && (ganz || e.n <= x.n)) e.p = e.n;
+    else if (x.p === 0) e.p = e.p >= e.n ? 0 : e.p;
+    else e.p = Math.max(e.p, Math.min(x.p, e.n - 1));
   }
 }
 
@@ -136,6 +141,19 @@ export function pruefeStand(x) {
   // Spielkarten sollen immer mit, dafür muss ihre Kategorie eingeschaltet sein
   if (x.version < 4) stand.kategorien.filter((k) => k.id === "spiele").forEach((k) => (k.an = true));
   return stand;
+}
+
+// Gespeicherter Bestand mit einzelnen fehlerhaften Einträgen: nur diese weglassen, zu lange Namen kürzen
+export function retten(x) {
+  const kurz = (l) => (Array.isArray(l) ? l : []).filter((e) => e && typeof e === "object").map((e) => ({ ...e, name: (typeof e.name === "string" && e.name.slice(0, 80)) || "Ohne Namen" }));
+  const geht = (teil) => {
+    try { return !!pruefeStand({ version: 4, kategorien: [], dinge: [], reisen: [], ...teil }); } catch { return false; }
+  };
+  const kategorien = kurz(x?.kategorien).filter((k) => geht({ kategorien: [k] }));
+  if (!kategorien.length) throw new Error("Nichts zu retten");
+  const dinge = kurz(x.dinge).filter((d) => geht({ kategorien, dinge: [d] }));
+  const reisen = kurz(x.reisen).filter((r) => geht({ reisen: [r] }));
+  return pruefeStand({ version: [1, 2, 3].includes(x.version) ? x.version : 4, kategorien, dinge, reisen });
 }
 
 // Bis Version 2 stand bei vielem nur "1": Vorgaben und noch nicht geänderte Mengen auf die Reisedauer umstellen
@@ -206,12 +224,14 @@ export function listeImport(stand, x, neueId) {
   };
   const r = { id: neueId(), name: x.name, von: x.von, bis: x.bis, liste: {} };
   for (const e of x.dinge) {
-    if (typeof e?.kategorie !== "string" || typeof e.name !== "string" || !klein(e.kategorie) || !klein(e.name)) throw new Error("Gegenstand fehlerhaft");
+    if (typeof e?.kategorie !== "string" || typeof e.name !== "string" || !klein(e.kategorie) || !klein(e.name) || !Number.isInteger(e.n) || e.n < 1 || e.n > 999) throw new Error("Gegenstand fehlerhaft");
     let k = finde(neu.kategorien, e.kategorie);
     if (!k) neu.kategorien.push((k = { id: neueId(), name: e.kategorie.trim(), symbol: e.symbol, an: true }));
     let d = finde(neu.dinge, e.name, (y) => y.kat === k.id);
     if (!d) neu.dinge.push((d = { id: neueId(), kat: k.id, name: e.name.trim(), menge: String(e.menge), vorlagen: "" }));
-    r.liste[d.id] = { n: e.n, p: e.p ?? 0, ...(e.s ? { s: true } : {}) };
+    // Zweimal derselbe Name in einer Kategorie: zusammenzählen, damit nichts verloren geht
+    const da = r.liste[d.id] || { n: 0, p: 0 };
+    r.liste[d.id] = { n: Math.min(999, da.n + e.n), p: da.p + (e.p ?? 0), ...(e.s || da.s ? { s: true } : {}) };
   }
   neu.reisen.push(r);
   return { stand: pruefeStand(neu), id: r.id };
@@ -221,11 +241,11 @@ export function listeImport(stand, x, neueId) {
 export function dateiImport(stand, x, neueId) {
   const listen = x.art === "listen" ? x.listen : [x];
   if (!Array.isArray(listen) || !listen.length || listen.length > 200) throw new Error("Unbekannte Datei");
-  const ids = [];
+  const ids = [], vorher = stand.reisen;
   let doppelt = 0;
   for (const l of listen) {
     // Mehrere Reisen auf einmal: schon vorhandene (gleicher Name, gleiche Tage) auslassen
-    if (x.art === "listen" && stand.reisen.some((r) => r.name === l?.name && r.von === l.von && r.bis === l.bis)) { doppelt++; continue; }
+    if (x.art === "listen" && vorher.some((r) => r.name === l?.name && r.von === l.von && r.bis === l.bis)) { doppelt++; continue; }
     const e = listeImport(stand, l, neueId);
     stand = e.stand;
     ids.push(e.id);

@@ -5,8 +5,9 @@ const BREITEN = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278
 
 const code = (z) => { const c = z.codePointAt(0); return SONDER[z] || ((c >= 32 && c < 127) || (c >= 160 && c < 256) ? c : 0); };
 // Zeichen, die die PDF-Schrift nicht kennt: Akzent weglassen, Emojis entfernen, sonst Fragezeichen
-const lesbar = (s) => [...s.normalize("NFC").replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, (z) => (code(z) ? z : ""))]
-  .map((z) => (code(z) ? z : [...z.normalize("NFD")].filter(code).join("") || (/\s/.test(z) ? " " : "?"))).join("").trim();
+const lesbar = (s) => [...s.normalize("NFC").replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20e3\u200b-\u200d\u2060\ufe0f\ufeff]/gu, (z) => (code(z) ? z : ""))
+  .replace(/Ł/g, "L").replace(/ł/g, "l")]
+  .map((z) => (code(z) ? z : [...z.normalize("NFD")].filter(code).join("") || (/\s/.test(z) ? " " : "?"))).join("").trim() || "(Symbol)";
 const hex = (s) => [...s].map((z) => code(z).toString(16).padStart(2, "0")).join("");
 const breite = (s, g, fett) => [...s].reduce((b, z) => b + (BREITEN[z.normalize("NFD").codePointAt(0) - 32] || 700), 0) * g / 1000 * (fett ? 1.08 : 1);
 

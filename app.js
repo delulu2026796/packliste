@@ -446,12 +446,18 @@ function auftakt() {
   d.id = "auftakt";
   d.setAttribute("aria-hidden", "true");
   d.innerHTML = `<div class="packt">${["shirt", "schuh", "brille", "handy", "socke", "ausweis"].map(sym).join("")}<svg class="koffer" viewBox="13 17 74 64"><path class="spalt" d="M27 34h46v47H27z"/><path class="griff" d="M39 31V24a4 4 0 0 1 4-4H57a4 4 0 0 1 4 4V31"/><path d="M28 34v47h-7a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8zM31.500 34h37v47h-37zM72 34h7a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8h-7z"/></svg></div><b>Packliste</b>`;
-  const ende = () => { d.classList.add("weg"); setTimeout(() => d.remove(), 300); };
+  const ende = () => { d.classList.add("weg"); setTimeout(() => { d.remove(); removeEventListener("resize", mitte); }, 300); };
   d.addEventListener("click", ende);
   setTimeout(ende, 3400);
-  // Vom Startbildschirm geöffnet beginnt die Seite erst unter der Uhrzeit-Leiste
-  const leiste = navigator.standalone && innerHeight > innerWidth ? screen.height - innerHeight : 0;
-  if (leiste > 0 && leiste < 80) d.style.setProperty("--leiste", `${leiste}px`);
+  // Vom Startbildschirm geöffnet beginnt die Seite erst unter der Uhrzeit-Leiste. Das iPhone meldet beim Start noch die volle
+  // Höhe und zieht die Leiste erst kurz danach ab, deshalb bei jeder Größenänderung neu messen.
+  const mitte = () => {
+    const leiste = navigator.standalone && innerHeight > innerWidth ? screen.height - innerHeight : 0;
+    d.style.setProperty("--leiste", `${leiste > 0 && leiste < 80 ? leiste : 0}px`);
+    if (navigator.standalone) d.style.height = `${innerHeight}px`;
+  };
+  mitte();
+  addEventListener("resize", mitte);
   document.body.append(d);
 }
 auftakt();

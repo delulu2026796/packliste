@@ -43,6 +43,10 @@ export function wann(r, h) {
   return r.bis >= h ? "läuft gerade" : "vorbei";
 }
 
+// Stehen von Anfang an unter „Kurz vor Abreise einpacken“, alles andere verschiebt man selbst mit der Uhr
+const ZULETZT = new Set(["hygiene-zahnbuerste", "hygiene-zahncreme", "hygiene-buerste", "hygiene-schminkutensilien"]);
+export const neuerEintrag = (id, n) => ({ n, p: 0, ...(ZULETZT.has(id) ? { s: true } : {}) });
+
 export function ausVorlage(stand, vorlage, tage) {
   const kuerzel = (VORLAGEN.find((v) => v[0] === vorlage) || VORLAGEN[0])[2];
   const an = new Set(stand.kategorien.filter((k) => k.an && !k.weg).map((k) => k.id));
@@ -51,7 +55,7 @@ export function ausVorlage(stand, vorlage, tage) {
   for (const d of stand.dinge) {
     if (d.weg || !da.has(d.kat)) continue;
     const besonders = [...kuerzel].some((z) => z !== "b" && d.vorlagen.includes(z));
-    if (besonders || (d.vorlagen.includes("b") && an.has(d.kat))) liste[d.id] = { n: vorschlag(d.menge, tage), p: 0 };
+    if (besonders || (d.vorlagen.includes("b") && an.has(d.kat))) liste[d.id] = neuerEintrag(d.id, vorschlag(d.menge, tage));
   }
   return liste;
 }
@@ -73,7 +77,7 @@ export function kopie(stand, reise, tage) {
   const liste = anpassen(stand, reise.liste, reisetage(reise), tage);
   for (const id of Object.keys(liste)) {
     if (stand.dinge.find((d) => d.id === id).weg) delete liste[id];
-    else liste[id] = { ...liste[id], p: 0 };
+    else liste[id] = { ...liste[id], ...neuerEintrag(id, liste[id].n) };
   }
   return liste;
 }

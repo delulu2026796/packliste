@@ -40,7 +40,7 @@ export function listePdf(l) {
 
   const gruppen = new Map();
   for (const d of [...l.dinge.filter((d) => !d.s), ...l.dinge.filter((d) => d.s)]) {
-    const k = d.s ? "Noch nicht gepackt" : d.kategorie;
+    const k = d.s ? "Kurz vor Abreise einpacken" : d.kategorie;
     if (!gruppen.has(k)) gruppen.set(k, []);
     gruppen.get(k).push(d);
   }

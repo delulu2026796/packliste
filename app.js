@@ -110,7 +110,7 @@ function reiseSeite(r) {
   return `${kopf(r.name, r.bis < h ? "#/archiv" : "#/", `<a class="text" href="#/reise/${r.id}/bearbeiten">Bearbeiten</a>`, `${zeitraum(r)} · ${L.wann(r, h)}`)}<main>
   ${stand(L.zaehlen(e))}
   <div class="paar"><a class="knopf" href="#/reise/${r.id}/packen">Packen</a><a class="knopf hell" href="#/reise/${r.id}/planen">Planen</a></div>
-  <div class="kacheln">${kacheln}${spaet.length ? `<a class="kachel spaet" href="#/reise/${r.id}/packen/spaeter">${sym("uhr")}<b>Noch nicht gepackt</b><span class="klein">${zs.fertig}/${zs.alle}</span></a>` : ""}</div>
+  <div class="kacheln">${kacheln}${spaet.length ? `<a class="kachel spaet" href="#/reise/${r.id}/packen/spaeter">${sym("uhr")}<b>Kurz vor Abreise einpacken</b><span class="klein">${zs.fertig}/${zs.alle}</span></a>` : ""}</div>
   ${L.erinnerbar(r) ? `<button class="knopf hell" data-a="erinnern" data-id="${r.id}">Erinnerung in den Kalender</button>` : ""}
   <a class="knopf hell" href="#/neu/${r.id}">Als Vorlage für neue Reise</a>
   <button class="knopf hell" data-a="listeAusgeben" data-id="${r.id}">Liste exportieren</button></main>`;
@@ -120,7 +120,7 @@ function packZeile(x) {
   const fertig = x.p >= x.n;
   return `<div class="ding ${fertig ? "an gepackt" : ""}"><button class="haupt" data-a="packen" data-id="${x.id}" aria-pressed="${fertig}"><span class="kreis">${sym("haken")}</span><span>${x.n > 1 ? `${x.n}× ` : ""}${esc(x.name)}</span></button>
   ${x.n > 1 && !fertig ? `<button class="teil" data-a="einzeln" data-id="${x.id}" aria-label="Ein Stück ${esc(x.name)} gepackt, bisher ${x.p} von ${x.n}">${x.p}/${x.n}</button>` : ""}
-  ${fertig && !x.s ? "" : `<button class="rund" data-a="spaeter" data-id="${x.id}" aria-label="${esc(x.name)} ${x.s ? "zurück in die Kategorie" : "nach „Noch nicht gepackt“ verschieben"}">${sym(x.s ? "hoch" : "uhr")}</button>`}</div>`;
+  ${fertig && !x.s ? "" : `<button class="rund" data-a="spaeter" data-id="${x.id}" aria-label="${esc(x.name)} ${x.s ? "zurück in die Kategorie" : "nach „Kurz vor Abreise einpacken“ verschieben"}">${sym(x.s ? "hoch" : "uhr")}</button>`}</div>`;
 }
 
 function packSeite(r) {
@@ -132,12 +132,12 @@ function packSeite(r) {
     const z = L.zaehlen(alle);
     return `<section class="karte ${art}" id="k-${id}"><div class="kopf">${sym(symbol)}<b>${esc(name)}</b><span>${z.fertig}/${z.alle}</span></div>${l.map(packZeile).join("")}</section>`;
   };
-  const inhalt = S.kategorien.map((k) => karte(k.id, k.name, k.symbol, e.filter((x) => x.kat === k.id && !x.s))).join("") + karte("spaeter", "Noch nicht gepackt", "uhr", e.filter((x) => x.s), "spaet");
+  const inhalt = S.kategorien.map((k) => karte(k.id, k.name, k.symbol, e.filter((x) => x.kat === k.id && !x.s))).join("") + karte("spaeter", "Kurz vor Abreise einpacken", "uhr", e.filter((x) => x.s), "spaet");
   return `${kopf(r.name, `#/reise/${r.id}`, `<a class="text" href="#/reise/${r.id}/planen">Planen</a>`)}<main class="packen">
   ${stand(L.zaehlen(e))}
   <button class="pille" data-a="nurOffenes" aria-pressed="${nurOffenes}">Nur Offenes zeigen</button>
   ${inhalt || `<p class="hinweis">${e.length ? "Hier ist nichts mehr offen." : "Diese Liste ist noch leer. Tippe oben auf „Planen“."}</p>`}
-  ${e.length ? `<p class="hinweis klein">Mit der Uhr verschiebst du etwas nach „Noch nicht gepackt“, zum Beispiel die Zahnbürste, die erst kurz vor der Abfahrt in den Koffer kommt.</p>` : ""}</main>`;
+  ${e.length ? `<p class="hinweis klein">Mit der Uhr verschiebst du etwas nach „Kurz vor Abreise einpacken“, zum Beispiel die Zahnbürste.</p>` : ""}</main>`;
 }
 
 function planListe(r) {
@@ -259,7 +259,7 @@ const aktionen = {
     const x = aktuelle().liste[id];
     if (x.s) delete x.s; else x.s = true;
     fertig();
-    melden(x.s ? `${ding(id).name}: später packen` : `${ding(id).name}: zurück in der Kategorie`);
+    melden(x.s ? `${ding(id).name}: kurz vor Abreise einpacken` : `${ding(id).name}: zurück in der Kategorie`);
   },
   nurOffenes() { nurOffenes = !nurOffenes; zeigen(); },
   alleKategorien() { alleKategorien = true; zeigen(); },
@@ -267,7 +267,7 @@ const aktionen = {
   planen(id) {
     const r = aktuelle();
     if (r.liste[id]) delete r.liste[id];
-    else r.liste[id] = { n: L.vorschlag(ding(id).menge, L.reisetage(r)), p: 0 };
+    else r.liste[id] = L.neuerEintrag(id, L.vorschlag(ding(id).menge, L.reisetage(r)));
     fertig();
   },
   mehr(id) { const x = aktuelle().liste[id]; x.n = Math.min(999, x.n + 1); fertig(); },

@@ -67,8 +67,8 @@ export function anpassen(stand, liste, tageAlt, tageNeu) {
     const e = liste[d.id];
     if (!e) continue;
     const n = e.n === vorschlag(d.menge, tageAlt) ? vorschlag(d.menge, tageNeu) : e.n;
-    const fertig = e.p >= e.n;
-    neu[d.id] = { ...e, n, p: fertig ? n : Math.min(e.p, n) };
+    // Schon Gepacktes bleibt gezählt; wird die Reise länger, fehlt der Rest noch
+    neu[d.id] = { ...e, n, p: Math.min(e.p, n) };
   }
   return neu;
 }
@@ -83,15 +83,23 @@ export function kopie(stand, reise, tage) {
 }
 
 // Steht derselbe Gegenstand (gleicher Name) in mehreren Kategorien der Reise, wird er überall zusammen abgehakt
+const wortlaut = (d) => d.name.trim().toLocaleLowerCase("de");
 export function abhaken(stand, liste, id, p) {
-  const name = (d) => d.name.trim().toLocaleLowerCase("de");
-  const wort = name(stand.dinge.find((d) => d.id === id));
+  const wort = wortlaut(stand.dinge.find((d) => d.id === id));
   const x = liste[id];
   x.p = Math.min(p, x.n);
   for (const d of stand.dinge) {
     const e = liste[d.id];
-    if (e && d.id !== id && name(d) === wort) e.p = x.p === x.n ? e.n : Math.min(x.p, e.n - 1);
+    if (e && d.id !== id && wortlaut(d) === wort) e.p = x.p === x.n ? e.n : Math.min(x.p, e.n - 1);
   }
+}
+
+// Gegenstand in die Reise aufnehmen; ist er in einer anderen Kategorie schon gepackt, gilt er auch hier als gepackt
+export function einplanen(stand, liste, id, tage) {
+  const ding = stand.dinge.find((d) => d.id === id);
+  const e = neuerEintrag(id, vorschlag(ding.menge, tage));
+  if (stand.dinge.some((d) => d.id !== id && liste[d.id] && liste[d.id].p >= liste[d.id].n && wortlaut(d) === wortlaut(ding))) e.p = e.n;
+  liste[id] = e;
 }
 
 export function zaehlen(eintraege) {

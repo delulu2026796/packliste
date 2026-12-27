@@ -16,8 +16,8 @@ function laden() {
     return L.pruefeStand(JSON.parse(roh));
   } catch {
     // Nichts überschreiben: den unlesbaren Stand aufheben
-    localStorage.setItem(`${SPEICHER}.defekt`, roh);
-    setTimeout(() => melden("Die gespeicherten Listen waren nicht lesbar."), 300);
+    try { localStorage.setItem(`${SPEICHER}.defekt`, roh); } catch { /* Speicher voll: die App soll trotzdem starten */ }
+    setTimeout(() => melden("Die gespeicherten Listen waren nicht lesbar."), 3800); // erst nach dem Startbild
     return startbestand();
   }
 }
@@ -209,17 +209,17 @@ function zeigen() {
   const gleich = letzte === location.hash;
   // Eine Kachel der Übersicht öffnet beim Packen gleich ihre Kategorie
   if (!gleich && c === "packen") offen = d || "";
-  let html;
+  let html, startseite = false;
   if (r) html = c === "packen" ? packSeite(r) : c === "planen" ? planSeite(r) : c === "bearbeiten" ? bearbeitenSeite(r) : reiseSeite(r);
   else if (a === "neu") html = neuSeite(reise(b) ? b : "");
   else if (a === "archiv") html = archivSeite();
   else if (a === "einstellungen") html = einstellungenSeite();
   else if (a === "kategorie" && kategorie(b) && !kategorie(b).weg) html = kategorieSeite(kategorie(b));
-  else html = start();
+  else { html = start(); startseite = true; }
   const y = scrollY;
   const f = document.activeElement?.dataset;
   const ziel = f?.a ? `[data-a="${f.a}"]${f.id ? `[data-id="${f.id}"]` : ""}` : null;
-  $("app").className = html.startsWith("<header") && !["reise", "neu", "archiv", "einstellungen", "kategorie"].includes(a) ? "start" : "";
+  $("app").className = startseite ? "start" : "";
   $("app").innerHTML = html;
   if (gleich) {
     scrollTo(0, y);
@@ -279,7 +279,7 @@ const aktionen = {
   planen(id) {
     const r = aktuelle();
     if (r.liste[id]) delete r.liste[id];
-    else r.liste[id] = L.neuerEintrag(id, L.vorschlag(ding(id).menge, L.reisetage(r)));
+    else L.einplanen(S, r.liste, id, L.reisetage(r));
     fertig();
   },
   mehr(id) { const x = aktuelle().liste[id]; x.n = Math.min(999, x.n + 1); fertig(); },
@@ -370,6 +370,7 @@ document.addEventListener("change", async (e) => {
   if (liste) {
     S = liste.stand;
     sichern();
+    navigator.storage?.persist?.();
     const mehrere = liste.ids.length !== 1;
     const ziel = mehrere ? "#/archiv" : `#/reise/${liste.ids[0]}`;
     if (location.hash === ziel) zeigen(); else location.hash = ziel;
@@ -422,17 +423,18 @@ const formulare = {
     if (d) delete d.weg;
     else S.dinge.push((d = { id: neueId(), kat, name, menge: "1", vorlagen: "" }));
     const r = weg()[0] === "reise" && aktuelle();
-    if (r && !r.liste[d.id]) r.liste[d.id] = { n: L.vorschlag(d.menge, L.reisetage(r)), p: 0 };
+    if (r && !r.liste[d.id]) L.einplanen(S, r.liste, d.id, L.reisetage(r));
     fertig();
     document.querySelector(`form[data-kat="${kat}"] input`)?.focus({ preventScroll: true });
   },
   kategorie(form) {
     const name = form.elements.name.value.trim();
     if (!name) return;
-    const id = neueId();
-    S.kategorien.push({ id, name, symbol: "punkte", an: true });
+    // Gibt es die Kategorie schon, öffnet sich diese statt einer zweiten gleichen
+    let k = S.kategorien.find((x) => !x.weg && x.name.trim().toLocaleLowerCase("de") === name.toLocaleLowerCase("de"));
+    if (!k) S.kategorien.push((k = { id: neueId(), name, symbol: "punkte", an: true }));
     sichern();
-    location.hash = `#/kategorie/${id}`;
+    location.hash = `#/kategorie/${k.id}`;
   },
 };
 document.addEventListener("submit", (e) => {

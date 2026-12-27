@@ -56,7 +56,7 @@ const kopf = (titel, zurueck, rechts = "", unter = "") => `<header><div class="l
 const stand = (z) => `<div class="stand ${z.alle && z.fertig === z.alle ? "fertig" : ""}">${balken(z)}<p>${standText(z)}</p></div>`;
 
 /* ---------- Ansichten ---------- */
-const offen = new Set(); // aufgeklappte Kategorien beim Planen
+let offen = ""; // aufgeklappte Kategorie beim Planen, immer höchstens eine
 let nurOffenes = false;
 let suche = "";
 let alleKategorien = false;
@@ -151,7 +151,7 @@ function planListe(r) {
     if (!n && k.weg) return "";
     const l = wort ? alle.filter((d) => d.name.toLocaleLowerCase("de").includes(wort)) : alle;
     if (wort && !l.length) return "";
-    const auf = wort || offen.has(k.id);
+    const auf = wort || offen === k.id;
     return `<section class="karte" id="k-${k.id}"><button class="kopf" data-a="klappen" data-id="${k.id}" aria-expanded="${!!auf}">${sym(k.symbol)}<b>${esc(k.name)}</b><span class="klein">${n ? `${n} geplant` : ""}</span><svg class="sym ${auf ? "auf" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     ${!auf ? "" : l.map((d) => {
       const x = r.liste[d.id];
@@ -253,8 +253,8 @@ function fragen(titel, text, knopf, inhalt = "") {
 const aktuelle = () => reise(weg()[1]);
 const fertig = () => { sichern(); zeigen(); };
 const aktionen = {
-  packen(id) { const x = aktuelle().liste[id]; x.p = x.p >= x.n ? 0 : x.n; fertig(); },
-  einzeln(id) { const x = aktuelle().liste[id]; x.p = Math.min(x.p + 1, x.n); fertig(); },
+  packen(id) { const l = aktuelle().liste, x = l[id]; L.abhaken(S, l, id, x.p >= x.n ? 0 : x.n); fertig(); },
+  einzeln(id) { const l = aktuelle().liste; L.abhaken(S, l, id, l[id].p + 1); fertig(); },
   spaeter(id) {
     const x = aktuelle().liste[id];
     if (x.s) delete x.s; else x.s = true;
@@ -263,7 +263,14 @@ const aktionen = {
   },
   nurOffenes() { nurOffenes = !nurOffenes; zeigen(); },
   alleKategorien() { alleKategorien = true; zeigen(); },
-  klappen(id) { if (!offen.delete(id)) offen.add(id); zeigen(); },
+  klappen(id) {
+    const oben = () => $(`k-${id}`).getBoundingClientRect().top;
+    const vorher = oben();
+    offen = offen === id ? "" : id;
+    zeigen();
+    // Schließt sich darüber eine lange Kategorie, bleibt die angetippte trotzdem unter dem Finger
+    scrollBy(0, oben() - vorher);
+  },
   planen(id) {
     const r = aktuelle();
     if (r.liste[id]) delete r.liste[id];
@@ -388,7 +395,7 @@ const formulare = {
     S.reisen.push(r);
     sichern();
     navigator.storage?.persist?.();
-    offen.clear();
+    offen = "";
     location.replace(`#/reise/${r.id}/planen`);
   },
   bearbeiten(form) {

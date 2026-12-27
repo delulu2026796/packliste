@@ -82,6 +82,18 @@ export function kopie(stand, reise, tage) {
   return liste;
 }
 
+// Steht derselbe Gegenstand (gleicher Name) in mehreren Kategorien der Reise, wird er überall zusammen abgehakt
+export function abhaken(stand, liste, id, p) {
+  const name = (d) => d.name.trim().toLocaleLowerCase("de");
+  const wort = name(stand.dinge.find((d) => d.id === id));
+  const x = liste[id];
+  x.p = Math.min(p, x.n);
+  for (const d of stand.dinge) {
+    const e = liste[d.id];
+    if (e && d.id !== id && name(d) === wort) e.p = x.p === x.n ? e.n : Math.min(x.p, e.n - 1);
+  }
+}
+
 export function zaehlen(eintraege) {
   return { fertig: eintraege.filter((e) => e.p >= e.n).length, alle: eintraege.length };
 }

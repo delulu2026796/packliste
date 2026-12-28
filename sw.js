@@ -1,5 +1,5 @@
 // Macht die App ohne Internet nutzbar. Bei jeder Änderung an der App VERSION erhöhen.
-const VERSION = "packliste-33";
+const VERSION = "packliste-34";
 const SCHRIFT = "packliste-schrift";
 const DATEIEN = ["./", "app.css", "app.js", "daten.js", "logik.js", "pdf.js", "symbole.js", "manifest.webmanifest", "symbol-180.png", "symbol-512.png"];
 

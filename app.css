@@ -92,7 +92,7 @@ h2 { font-size: 17px; margin: 24px 0 10px; letter-spacing: -.01em; }
 .menge span { min-width: 22px; text-align: center; font-weight: 700; }
 .leer { padding: 14px; margin: 0; color: var(--leise); }
 .pille { min-height: 44px; border-radius: 22px; padding: 8px 16px; border: 1.5px solid var(--kirsche); color: var(--kirsche); margin-bottom: 14px; }
-.pille[aria-pressed=true] { background: var(--kirsche); color: var(--creme); }
+.pille[aria-pressed=true] { background: var(--himmel); color: var(--kirsche); }
 
 /* Schalter */
 .schalter { width: 50px; height: 30px; flex: none; border-radius: 15px; background: #8298B1; padding: 3px; margin: 7px; }
